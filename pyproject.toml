@@ -1,7 +1,7 @@
 [project]
 name = "arabic-llm-ops"
 version = "0.1.0"
-description = "Production-ready Arabic LLM inference service"
+description = "Area Studies LLM inference and evaluation bench (learning project, in active refactor)"
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
