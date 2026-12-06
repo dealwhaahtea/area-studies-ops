@@ -1,0 +1,15 @@
+[Unit]
+Description=Area Studies LLM Inference Service (FastAPI + llama.cpp)
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/arabic-llm-ops
+ExecStart=/root/arabic-llm-ops/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+MemoryMax=1800M
+
+[Install]
+WantedBy=multi-user.target

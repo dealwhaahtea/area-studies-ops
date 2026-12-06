@@ -1,19 +1,17 @@
 import os
-import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, cast
 
 import psutil
 from fastapi import FastAPI, HTTPException
-from llama_cpp import Llama
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.engine import LocalLLMEngine
 
-llm_instance: Llama | None = None
+engine: LocalLLMEngine | None = None
 
 
 class GenerateRequest(BaseModel):
@@ -42,23 +40,20 @@ class GenerateResponse(BaseModel):
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
-    global llm_instance
-    model_file = Path(settings.model_path)
-    if not model_file.exists():
-        raise RuntimeError(f"Файл модели не найден: {model_file}")
-    llm_instance = Llama(
-        model_path=str(model_file),
+    global engine
+    engine = LocalLLMEngine(
+        model_path=settings.model_path,
         n_ctx=settings.n_ctx,
         n_threads=settings.n_threads,
-        verbose=False,
+        seed=settings.seed,
     )
     yield
-    llm_instance = None
+    engine = None
 
 
 app = FastAPI(
-    title="Arabic LLM Area Studies Inference Service",
-    version="0.1.0",
+    title="Area Studies LLM Inference Service",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -70,7 +65,7 @@ def health() -> dict[str, str | float]:
     process = psutil.Process(os.getpid())
     ram_mb = round(process.memory_info().rss / (1024 * 1024), 2)
     return {
-        "status": "ok" if llm_instance is not None else "loading",
+        "status": "ok" if engine is not None else "loading",
         "model": Path(settings.model_path).name,
         "ram_used_mb": ram_mb,
     }
@@ -78,33 +73,22 @@ def health() -> dict[str, str | float]:
 
 @app.post("/generate", response_model=GenerateResponse)
 def generate(req: GenerateRequest) -> GenerateResponse:
-    if llm_instance is None:
+    if engine is None:
         raise HTTPException(status_code=503, detail="Модель ещё не загружена в память")
 
-    t0 = time.perf_counter()
-    output = cast(
-        dict[str, Any],
-        llm_instance.create_chat_completion(
-            stream=False,
-            messages=[
-                {"role": "system", "content": req.system_prompt},
-                {"role": "user", "content": req.prompt},
-            ],
-            max_tokens=req.max_tokens,
-            temperature=req.temperature,
-        ),
+    result = engine.generate(
+        prompt=req.prompt,
+        system_prompt=req.system_prompt,
+        max_tokens=req.max_tokens,
+        temperature=req.temperature,
     )
-    elapsed = round(time.perf_counter() - t0, 3)
-    answer = (output["choices"][0]["message"]["content"] or "").strip()
-    tokens = int(output["usage"]["completion_tokens"])
-    tps = round(tokens / elapsed, 2) if elapsed > 0 else 0.0
     ram_mb = round(psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024), 2)
 
     return GenerateResponse(
-        model=Path(settings.model_path).name,
-        answer=answer,
-        completion_tokens=tokens,
-        latency_sec=elapsed,
-        tokens_per_sec=tps,
+        model=result.model_name,
+        answer=result.answer,
+        completion_tokens=result.completion_tokens,
+        latency_sec=result.latency_sec,
+        tokens_per_sec=result.tokens_per_sec,
         ram_used_mb=ram_mb,
     )

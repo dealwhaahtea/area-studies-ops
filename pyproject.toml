@@ -12,6 +12,7 @@ dependencies = [
     "llama-cpp-python==0.2.62",
     "huggingface-hub>=0.26.0",
     "psutil>=6.1.0",
+    "mlflow-skinny>=3.18.0",
 ]
 
 [dependency-groups]

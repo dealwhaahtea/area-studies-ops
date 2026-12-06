@@ -1,20 +1,38 @@
-# Area Studies Ops & Area Studies Evaluation Bench
+# Area Studies Ops & Evaluation Bench
 
-> **Статус проекта:** Учебный инженерный стенд (в активном рефакторинге). Первая версия прототипа собрана при помощи AI-ассистента; сейчас кодовая база и методология оценки построчно перерабатываются автором.
+> **Статус проекта:** Учебный инженерный стенд (в активном рефакторинге). Первая версия прототипа собрана при помощи AI-ассистента; кодовая база, systemd-деплой и эталонные бенчмарки переработаны для воспроизводимой оценки.
 
-Воспроизводимый MLOps-стенд для развёртывания, аппаратного профилирования и востоковедческого аудита языковых моделей (LLM) на арабском языке.
+Воспроизводимый MLOps-стенд для развёртывания, аппаратного профилирования и предметного аудита языковых моделей (LLM) и датасетов для регионоведения (MENA и Китай).
 
-## Методология документации
-Система карточек в папке `catalog/` объединяет индустриальные стандарты AI-документации (*Model Cards* Mitchell et al., *Consumer Labels* Seifert et al. и *System FactSheets* Arnold et al.), адаптируя их под прикладные задачи гуманитариев-арабистов (историков, политологов, экономистов, филологов) в наглядном формате карточек системных требований и профильных обзоров.
+## Методология документации и оценки
+- **Карточки моделей (`catalog/`):** Гибрид индустриальных стандартов AI-документации (*Model Cards* Mitchell et al., *Consumer Labels* Seifert et al. и *System FactSheets* Arnold et al.), адаптированный под задачи гуманитариев-регионоведов (историков, политологов, экономистов, филологов).
+- **Эталонный бенчмарк (`data/benchmarks/arabic_core.json`):** Набор контрольных кейсов с эталонными ответами (`reference`) и формальными критериями проверки (`rubric`) при зафиксированном `seed=42`.
 
 ## Каталог протестированных моделей
 
 | Модель | Параметры / Сжатие | Железо (RAM / VRAM) | Скорость | Рейтинг востоковедов | Карточка |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Qwen2.5-1.5B-Instruct** | 1.8B / `Q4_K_M` | `1272 MB` RAM (CPU) | `3.25–8.11 tok/s` | Смешанные (только RAG) | [Открыть карточку](catalog/qwen2.5-1.5b-instruct-q4_k_m.md) |
+| **Qwen2.5-1.5B-Instruct** | 1.8B / `Q4_K_M` | `1267 MB` RAM (CPU) | `3.25–8.11 tok/s` | Смешанные (1 из 4 тестов) | [Открыть карточку](catalog/qwen2.5-1.5b-instruct-q4_k_m.md) |
 
 ## Архитектура стенда
-- **Control Plane (`docker-compose.yml`):** MLflow Tracking Server с лимитом памяти `700 MB` и SQLite backend.
-- **Inference Service (`app/`):** REST API на `FastAPI` + `llama-cpp-python` с метриками для `Prometheus` (`/metrics`).
-- **Audit Pipeline (`scripts/audit_model.py`):** Автоматический прогон по 5 профилям арабистов с логированием в MLflow.
+- **Inference Engine (`app/engine.py`):** Изолированная обёртка над `llama-cpp-python` с проверкой типов в рантайме (`isinstance`), фиксацией `seed` и замером скорости (`tokens/sec`).
+- **REST API (`app/main.py`):** Типизированный сервис на `FastAPI` + `Pydantic` с экспортом метрик для `Prometheus` (`/metrics`).
+- **Deployment (`deploy/area-studies-api.service`):** Системный юнит `systemd` с автоперезапуском и ограничением памяти `MemoryMax=1800M`.
+- **Control Plane (`docker-compose.yml` + `scripts/audit_model.py`):** MLflow Tracking Server (`mem_limit: 700m`, SQLite backend) и скрипт аудита на базе официального SDK `mlflow-skinny`.
 - **Quality Gate (`.github/workflows/ci.yml`):** Автопроверки `ruff`, `mypy` и `pytest` в GitHub Actions.
+
+## Быстрый старт
+```bash
+# 1. Запуск MLflow
+docker compose up -d
+
+# 2. Проверка качества кода и модульные тесты
+uv run ruff check scripts/ app/ tests/
+uv run mypy scripts/ app/ tests/
+uv run pytest -v
+
+# 3. Прогон аудита модели (предварительно остановить API-демон для освобождения RAM)
+sudo systemctl stop area-studies-api
+uv run python scripts/audit_model.py
+sudo systemctl start area-studies-api
+```
