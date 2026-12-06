@@ -36,3 +36,6 @@ sudo systemctl stop area-studies-api
 uv run python scripts/audit_model.py
 sudo systemctl start area-studies-api
 ```
+
+## Документация и воспроизводимость
+- [Журнал сборки и настройки инфраструктуры (Deployment Runbook)](docs/DEPLOYMENT_RUNBOOK.md)
