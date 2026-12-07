@@ -39,3 +39,4 @@ sudo systemctl start area-studies-api
 
 ## Документация и воспроизводимость
 - [Журнал сборки и настройки инфраструктуры (Deployment Runbook)](docs/DEPLOYMENT_RUNBOOK.md)
+- [Бортовой журнал изменений и статуса (LOGBOOK)](LOGBOOK.md)

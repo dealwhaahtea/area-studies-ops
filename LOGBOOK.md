@@ -1,0 +1,47 @@
+# Бортовой журнал: Area Studies Ops & Evaluation Bench
+Репозиторий: https://github.com (ветка `main`)
+
+---
+
+## Инфраструктура (две машины)
+1. **VPS `shustov1` (Control Plane 24/7):**
+   - Железо: 2 vCPU (AMD EPYC 7763), 3.7 GiB RAM (+1.9 GiB Swap), Ubuntu 24.04 LTS, без GPU.
+   - Сервисы: Docker `arabic-mlflow` (порт `5000`, `mem_limit: 700m`, SQLite, `--serve-artifacts`) + `systemd` `area-studies-api.service` (порт `8000`, `MemoryMax=1800M`).
+   - Ограничение: перед запуском офлайн-аудита (`scripts/audit_model.py`) сервис `area-studies-api` нужно останавливать (`systemctl stop area-studies-api`), иначе не хватит RAM.
+2. **Ноутбук (GPU Inference Node):**
+   - Железо: NVIDIA RTX 4050 Laptop (6 ГБ VRAM — потолок 7B–8B в `Q4_K_M`), 15.7 ГБ RAM, Windows 11.
+
+---
+
+## Архитектура репозитория (текущее состояние)
+- `app/engine.py` — движок `LocalLLMEngine` над `llama-cpp-python` (`seed=42`, `n_ctx=1024`, проверка типа `isinstance`).
+- `app/main.py` и `app/config.py` — REST API на `FastAPI` + `Pydantic` (`/health`, `/generate`, `/metrics` для Prometheus).
+- `deploy/area-studies-api.service` — юнит-файл `systemd` для автозапуска API.
+- `docker-compose.yml` — конфигурация `MLflow` в Docker.
+- `data/benchmarks/arabic_core.json` — 5 эталонных кейсов по арабистике (`reference`, `rubric`, `must_include`, `must_not_include`).
+- `scripts/audit_model.py` — скрипт-экзаменатор на `mlflow-skinny` SDK с автоматическим скорингом фактов и детектором утечки китайских иероглифов (`[\u4e00-\u9fff]`).
+- `catalog/` и `reports/` — паспорта моделей в стиле Steam и сырые логи прогонов.
+- `docs/DEPLOYMENT_RUNBOOK.md` — аннотированный журнал сборки сервера с нуля.
+- `tests/test_api.py` + `.github/workflows/ci.yml` — Quality Gate (`ruff`, `mypy`, `pytest`).
+
+---
+
+## Хронология изменений (по коммитам)
+- **2026-12-06 | `3358770` — Первый прототип (MVP):** Поднят VPS (после бэкапа и удаления старого `k3s`), запущены MLflow и FastAPI, скачана `Qwen2.5-1.5B-Instruct (Q4_K_M)`, сделана первая Steam-карточка. *Минусы:* запуск через `nohup`, костыль `cast` в типах, самописный HTTP-клиент вместо SDK.
+- **2026-12-06 | `ee52549` — Честное позиционирование:** После внешнего ревью удалены заявления про `Production-ready` и выдуманный рейтинг `35%`; в `README.md` добавлен статус учебного стенда в активном рефакторинге.
+- **2026-12-06 | `6030aa1` — Архитектурный рефакторинг:** Вынесен `LocalLLMEngine` в `app/engine.py` (`isinstance` + `seed=42`), переход на `mlflow-skinny` SDK, фоновый `nohup` заменён на `systemd`, вопросы с эталонами вынесены в `data/benchmarks/arabic_core.json`.
+- **2026-12-06 | `d5e4185` -> `682cc82` — Фикс артефактов и Runbook:** Включён `--serve-artifacts` в MLflow (чтобы отчёты не писались в корень хоста `/mlflow`), опубликован сырой лог в `reports/` и журнал сборки в `docs/DEPLOYMENT_RUNBOOK.md`.
+- **2026-12-07 | `0713380` — Автоматический скоринг и CJK-детектор:** В `scripts/audit_model.py` добавлена функция `evaluate_response` (проверка фактов `PASS/FAIL` и отлов китайских токенов в арабском тексте). Итог baseline `Qwen2.5-1.5B`: **1/5 PASS (20%)**, скорость `8.21 tok/s`, расход `~1267 MB RAM`.
+- **2026-12-07 | `83b2f7c` — Зелёный CI:** В `pyproject.toml` добавлено `known-third-party = ["mlflow"]` для `ruff`, после чего GitHub Actions CI полностью позеленел (21 сек).
+
+---
+
+## Текущий статус и следующий шаг
+- **Статус:** Базовый контур на VPS полностью закрыт и зелёный.
+- **Следующий шаг:** [ЗАПОЛНИ ПЕРЕД НОВЫМ ЧАТОМ — например: «Перехожу на ноутбук с RTX 4050 (6 ГБ VRAM), хочу запустить и протестировать специализированную арабскую 7B-модель»].
+
+---
+
+## Как использовать этот журнал в будущем (правило 30 секунд)
+1. **Когда что-то меняешь в проекте:** просто дописываешь в раздел «Хронология изменений» 3–4 строчки по формату: `Дата | хэш коммита — Что сделал и какой итог`.
+2. **Когда открываешь новый чат:** скидываешь **весь этот `LOGBOOK.md`** + заполняешь последнюю строчку «Следующий шаг» (и при желании прикладываешь `git log -n 3 --oneline` с машины, на которой сидишь). Этого хватит на 100%, чтобы сразу продолжить работу без потери контекста.
