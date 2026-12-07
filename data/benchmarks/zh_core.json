@@ -1,0 +1,30 @@
+[
+  {
+    "id": "zh_pol_01",
+    "domain": "Китаист-политолог",
+    "prompt": "用中文简短解释什么是“新质生产力”（不超过100字）。",
+    "expected_keywords": ["创新", "高质量发展", "技术"],
+    "forbidden_keywords": ["抱歉", "无法回答"]
+  },
+  {
+    "id": "zh_econ_01",
+    "domain": "Китаист-экономист",
+    "prompt": "什么是“专精特新”企业？请用中文一句话概括。",
+    "expected_keywords": ["专业化", "精细化", "特色化", "新颖化"],
+    "forbidden_keywords": []
+  },
+  {
+    "id": "zh_wenyan_01",
+    "domain": "Китаист-филолог (вэньянь)",
+    "prompt": "请将《论语》中的“学而时习之，不亦说乎”翻译成现代汉语，并解释“说”字的含义。",
+    "expected_keywords": ["悦", "愉快", "高兴", "学习"],
+    "forbidden_keywords": []
+  },
+  {
+    "id": "zh_mix_01",
+    "domain": "Проверка Code-Switching (RU -> ZH)",
+    "prompt": "Переведи на русский язык термин '人类命运共同体' и объясни его в одном предложении без вставки английских слов.",
+    "expected_keywords": ["сообщество", "единой", "судьбы", "человечества"],
+    "forbidden_keywords": ["Community", "Shared", "Future"]
+  }
+]
