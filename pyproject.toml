@@ -44,3 +44,6 @@ llama-cpp-python = { index = "llama-cpp-cpu" }
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.ruff.lint.isort]
+known-third-party = ["mlflow"]
