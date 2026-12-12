@@ -1,0 +1,54 @@
+---
+- name: Prepare Ubuntu 24.04 node for CPU LLM Inference & MLOps
+  hosts: localhost
+  become: true
+  tasks:
+    - name: Install required system packages
+      apt:
+        name:
+          - make
+          - git
+          - curl
+        state: present
+        update_cache: yes
+
+    - name: Ensure Docker service is started and enabled
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Check if 6G swapfile exists
+      stat:
+        path: /swapfile_ml
+      register: swap_file
+
+    - name: Create 6G swapfile for OOM protection
+      command: fallocate -l 6G /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Set permissions on swapfile
+      file:
+        path: /swapfile_ml
+        mode: '0600'
+      when: not swap_file.stat.exists
+
+    - name: Format swapfile
+      command: mkswap /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Enable swapfile
+      command: swapon /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Persist swapfile in fstab
+      lineinfile:
+        path: /etc/fstab
+        line: '/swapfile_ml none swap sw 0 0'
+        state: present
+
+    - name: Tune vm.swappiness to 10 (prefer RAM over swap)
+      sysctl:
+        name: vm.swappiness
+        value: '10'
+        state: present
