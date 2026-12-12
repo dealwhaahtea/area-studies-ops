@@ -14,7 +14,6 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Qwen2.5-1.5B-Instruct** | 1.8B / `Q4_K_M` | `1267 MB` RAM (CPU) | `3.25–8.11 tok/s` | Смешанные (1 из 5 кейсов) | [Открыть карточку](catalog/qwen2.5-1.5b-instruct-q4_k_m.md) |
 | **Qwen2.5-1.5B-Instruct (ZH)** | 1.5B / `Q4_K_M` | `1790 MB` RAM (CPU) | `4.90 tok/s` | Смешанные (3 из 4 кейсов) | [Открыть карточку](zh-catalog/catalog/qwen__qwen2.5-1.5b-instruct.md) |
-
 | **Qwen2.5-3B-Instruct (ZH)** | 3.09B / `Q4_K_M` | `1940 MB` RAM (CPU) | `2.70 tok/s` | Смешанные (3 из 4 кейсов) | [Открыть карточку](zh-catalog/catalog/qwen__qwen2.5-3b-instruct.md) |
 
 ## Архитектура стенда
