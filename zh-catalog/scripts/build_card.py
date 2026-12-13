@@ -10,7 +10,7 @@ api = HfApi()
 
 def safe_download_json(repo_id: str, filename: str) -> dict:
     try:
-        path = hf_hub_download(repo_id=repo_id, filename=filename)
+        path = hf_hub_download(repo_id=repo_id, filename=filename, revision="main")
         with open(path, "r", encoding="utf-8") as f:
             return json.load(f)
     except (OSError, json.JSONDecodeError, ValueError):
