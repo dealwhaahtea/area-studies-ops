@@ -47,3 +47,7 @@ pythonpath = ["."]
 
 [tool.ruff.lint.isort]
 known-third-party = ["mlflow"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+skips = ["B101"] # Разрешаем assert только в не-продакшен скриптах при необходимости
