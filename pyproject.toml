@@ -9,7 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "pydantic-settings>=2.6.0",
     "prometheus-fastapi-instrumentator>=7.0.0",
-    "llama-cpp-python==0.2.62",
+    "llama-cpp-python>=0.2.72",
     "huggingface-hub>=0.26.0",
     "psutil>=6.1.0",
     "mlflow-skinny>=3.18.0",
