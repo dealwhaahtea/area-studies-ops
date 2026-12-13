@@ -55,3 +55,5 @@
     2026-12-13 | feat/mwm-triple-tests — Внедрена архитектура тестирования по методологии Made With ML (Goku Mohandas): единый контракт данных BenchmarkCase (Pydantic v2 с AliasChoices для унификации AR и ZH схем) и разделение тестов на tests/code/ (API), tests/data/ (валидация схем и уникальности бенчмарков) и tests/model/ (инвариантные и регрессионные тесты качества, обнаружен и исправлен дефект эталона pol_01).
 
     2026-12-13 | feat/api-cwe209-hardening — Закрыта уязвимость CWE-209 (Information Disclosure) в FastAPI (app/main.py): добавлен глобальный перехватчик необработанных исключений (возвращает обезличенный 500 Internal inference error без stack trace и путей ФС), отключены публичные /docs и /redoc, добавлен модульный тест test_internal_error_hides_stacktrace (10/10 тестов зелёные).
+
+    2026-12-13 | feat/api-hardening-and-typer — Добавлена защита CWE-209 в FastAPI (скрытие stack trace и /docs), внедрён единый CLI-движок оценки scripts/audit_model.py на базе Typer с поддержкой AR/ZH, нормализацией арабской диакритики/алифов и флагами для GPU-воркера (--gpu-layers, --node-tag, --mlflow-uri).
