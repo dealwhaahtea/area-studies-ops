@@ -38,23 +38,12 @@
 
 - **2026-12-12 | ea0feb3 — Китайский контур (`zh-catalog/`) и сравнение 1.5B vs 3B:** В репозиторий добавлен изолированный пайплайн оценки китайских моделей (Docker + Makefile + Ansible swap 6G). Протестированы `Qwen2.5-1.5B-Instruct` и `Qwen2.5-3B-Instruct` (`Q4_K_M`, `n_ctx=4096`, `seed=42`) на 4 профильных кейсах (`zh_core.json`). Итог для 3B: **3/4 PASS (75%)**, скорость **2.7 tok/s**, расход RAM **+1.82 GB (пик 1.94 GB)**. Удвоение параметров убрало repetition loop в вэньяне (`zh_wenyan_01`), но дало регресс по фактологии в экономике (`zh_econ_01`) при падении скорости на 45%.
 
-## Текущий статус и следующий шаг
-- **Статус:** Базовый контур на VPS полностью закрыт и зелёный.
-- **Следующий шаг:** [ЗАПОЛНИ ПЕРЕД НОВЫМ ЧАТОМ — например: «Перехожу на ноутбук с RTX 4050 (6 ГБ VRAM), хочу запустить и протестировать специализированную арабскую 7B-модель»].
+##
+    2026-12-13 | 1bd3fce -> 5fb4511 — DevSecOps & MLSecOps Gate: Внедрены pre-commit и GitHub Actions (Gitleaks, Bandit, Trivy, ModelScan). Поймана и закрыта CRITICAL RCE CVE-2024-34359 в llama-cpp-python==0.2.62, закрыта CWE-494 (revision в hf_hub_download) и CWE-209 (скрытие stack trace и /docs в FastAPI).
+    2026-12-13 | 6006180 — Server Hardening (Ansible): Настройка VPS shustov1 вынесена в infra/ansible/setup_server.yml; создан non-root пользователь mlops, проект перенесён в /opt/area-studies-ops, настроена песочница systemd, включены UFW и Fail2ban, порты 5000 и 8000 закрыты на 127.0.0.1, MLflow обновлён до v3.18.1.
+    2026-12-13 | a8568ba -> 5fb4511 — Made With ML & Unified CLI: Внедрён контракт данных BenchmarkCase (app/schemas.py) и разделение тестов на tests/code/, tests/data/ и tests/model/ (исправлен эталон pol_01). Единый CLI на Typer (scripts/audit_model.py) с нормализацией арабского текста, поддержкой AR/ZH и флагом --gpu-layers для RTX 4050.
 
----
+Текущий статус и следующий шаг
 
-## Как использовать этот журнал в будущем (правило 30 секунд)
-1. **Когда что-то меняешь в проекте:** просто дописываешь в раздел «Хронология изменений» 3–4 строчки по формату: `Дата | хэш коммита — Что сделал и какой итог`.
-2. **Когда открываешь новый чат:** скидываешь **весь этот `LOGBOOK.md`** + заполняешь последнюю строчку «Следующий шаг» (и при желании прикладываешь `git log -n 3 --oneline` с машины, на которой сидишь). Этого хватит на 100%, чтобы сразу продолжить работу без потери контекста.
-
-    2026-12-13 | feat/devsecops-gate — Внедрён двухэшелонный DevSecOps & MLSecOps контур (pre-commit + GitHub Actions): добавлены Gitleaks (поиск секретов, генерация SARIF), Bandit (SAST Python, закрыта CWE-494 через pinning revision в hf_hub_download), Trivy (SCA зависимостей uv.lock) и ModelScan (аудит ML-артефактов). Пайплайн в бою поймал и заблокировал критическую RCE-уязвимость CVE-2024-34359 (CVSS 9.8) в llama-cpp-python==0.2.62; зависимость обновлена до безопасной версии, CI полностью зелёный (27 сек).
-
-    2026-12-13 | feat/server-hardening — Выполнен Server & Network Hardening VPS shustov1 через идемпотентный Ansible-плейбук (infra/ansible/setup_server.yml): создан непривилегированный системный пользователь mlops, проект перенесён в /opt/area-studies-ops, настроена песочница systemd (ProtectSystem=strict, NoNewPrivileges=true), включены UFW и Fail2ban. Порты MLflow (5000) и FastAPI (8000) переведены с 0.0.0.0 на 127.0.0.1, сервер MLflow обновлён до v3.18.1 для синхронизации с клиентом.
-
-    2026-12-13 | feat/mwm-triple-tests — Внедрена архитектура тестирования по методологии Made With ML (Goku Mohandas): единый контракт данных BenchmarkCase (Pydantic v2 с AliasChoices для унификации AR и ZH схем) и разделение тестов на tests/code/ (API), tests/data/ (валидация схем и уникальности бенчмарков) и tests/model/ (инвариантные и регрессионные тесты качества, обнаружен и исправлен дефект эталона pol_01).
-
-    2026-12-13 | feat/api-cwe209-hardening — Закрыта уязвимость CWE-209 (Information Disclosure) в FastAPI (app/main.py): добавлен глобальный перехватчик необработанных исключений (возвращает обезличенный 500 Internal inference error без stack trace и путей ФС), отключены публичные /docs и /redoc, добавлен модульный тест test_internal_error_hides_stacktrace (10/10 тестов зелёные).
-
-    2026-12-13 | feat/api-hardening-and-typer — Добавлена защита CWE-209 в FastAPI (скрытие stack trace и /docs), внедрён единый CLI-движок оценки scripts/audit_model.py на базе Typer с поддержкой AR/ZH, нормализацией арабской диакритики/алифов и флагами для GPU-воркера (--gpu-layers, --node-tag, --mlflow-uri).
-    2026-12-13 | feat/gpu-offload-support — Добавлена поддержка параметра n_gpu_layers (-ngl) в LocalLLMEngine и CLI audit_model.py для выгрузки слоёв модели на RTX 4050 ноутбука; обновлена строка «Следующий шаг»: переход на ноутбук (Windows 11 + RTX 4050) для настройки SSH-туннеля к MLflow (shustov1:5000) и прогона 7B–8B моделей.
+    Статус: DevSecOps-контур, hardening VPS shustov1 и архитектура тестов Made With ML полностью внедрены и зелёные (10/10 тестов).
+    Следующий шаг: Перехожу на ноутбук с RTX 4050 (6 ГБ VRAM), настраиваю SSH-туннель до закрытого MLflow (shustov1:5000), расширяю бенчмарки и тестирую 7B–8B модели на GPU.
