@@ -1,0 +1,101 @@
+---
+- name: Harden & Provision Ubuntu 24.04 Control Plane Node (shustov1)
+  hosts: localhost
+  become: true
+  tasks:
+    - name: Install system, security and DevOps packages
+      apt:
+        name:
+          - make
+          - git
+          - curl
+          - ufw
+          - fail2ban
+          - acl
+        state: present
+        update_cache: yes
+
+    - name: Ensure Docker and Fail2ban services are started and enabled
+      systemd:
+        name: "{{ item }}"
+        state: started
+        enabled: yes
+      loop:
+        - docker
+        - fail2ban
+
+    - name: Create dedicated non-root user 'mlops'
+      user:
+        name: mlops
+        system: yes
+        shell: /bin/bash
+        groups: docker
+        append: yes
+        create_home: yes
+
+    - name: Create /opt/area-studies-ops directory owned by mlops
+      file:
+        path: /opt/area-studies-ops
+        state: directory
+        owner: mlops
+        group: mlops
+        mode: '0755'
+
+    - name: Check if 6G swapfile exists
+      stat:
+        path: /swapfile_ml
+      register: swap_file
+
+    - name: Create 6G swapfile for OOM protection
+      command: fallocate -l 6G /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Set permissions on swapfile
+      file:
+        path: /swapfile_ml
+        mode: '0600'
+      when: not swap_file.stat.exists
+
+    - name: Format swapfile
+      command: mkswap /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Enable swapfile
+      command: swapon /swapfile_ml
+      when: not swap_file.stat.exists
+
+    - name: Persist swapfile in fstab
+      lineinfile:
+        path: /etc/fstab
+        line: '/swapfile_ml none swap sw 0 0'
+        state: present
+
+    - name: Tune vm.swappiness to 10 (prefer RAM over swap)
+      sysctl:
+        name: vm.swappiness
+        value: '10'
+        state: present
+
+    - name: Set UFW default incoming policy to deny
+      ufw:
+        direction: incoming
+        policy: deny
+
+    - name: Set UFW default outgoing policy to allow
+      ufw:
+        direction: outgoing
+        policy: allow
+
+    - name: Allow SSH (22), HTTP (80), and HTTPS (443) in UFW
+      ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - '22'
+        - '80'
+        - '443'
+
+    - name: Enable UFW firewall
+      ufw:
+        state: enabled
