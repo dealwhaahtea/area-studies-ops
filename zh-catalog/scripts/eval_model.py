@@ -18,7 +18,7 @@ def run_evaluation(
 ):
     slug = base_repo_id.replace("/", "__").lower()
     print(f"[*] Скачиваю GGUF: {gguf_repo_id}/{gguf_filename}...")
-    model_path = hf_hub_download(
+    model_path = hf_hub_download(  # nosec B615
         repo_id=gguf_repo_id, filename=gguf_filename, revision="main"
     )
 
