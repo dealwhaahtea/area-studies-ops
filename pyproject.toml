@@ -13,6 +13,7 @@ dependencies = [
     "huggingface-hub>=0.26.0",
     "psutil>=6.1.0",
     "mlflow-skinny>=3.18.0",
+    "typer>=0.29.3",
 ]
 
 [dependency-groups]

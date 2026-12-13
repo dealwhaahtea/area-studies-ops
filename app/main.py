@@ -1,17 +1,28 @@
+import logging
 import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psutil
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.engine import LocalLLMEngine
 
+logger = logging.getLogger("area-studies-api")
 engine: LocalLLMEngine | None = None
+
+DEFAULT_ARABIC_SYSTEM_PROMPT = (
+    "\u0623\u0646\u062a \u0645\u0633\u0627\u0639\u062f \u0623\u0643\u0627\u062f\u064a\u0645\u064a "
+    "\u062e\u0628\u064a\u0631 \u0641\u064a \u0627\u0644\u062f\u0631\u0627\u0633\u0627\u062a "
+    "\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u0648\u0627\u0644\u0634\u0631\u0642 "
+    "\u0623\u0648\u0633\u0637\u064a\u0629. \u0623\u062c\u0628 \u0628\u062f\u0642\u0629 "
+    "\u0648\u0648\u0636\u0648\u062d."
+)
 
 
 class GenerateRequest(BaseModel):
@@ -19,10 +30,10 @@ class GenerateRequest(BaseModel):
         ...,
         min_length=1,
         max_length=2000,
-        description="Запрос на арабском или русском языке",
+        description="Prompt in Arabic, Chinese or Russian",
     )
     system_prompt: str = Field(
-        default="أنت مساعد أكاديمي خبير في الدراسات العربية والشرق أوسطية. أجب بدقة ووضوح.",
+        default=DEFAULT_ARABIC_SYSTEM_PROMPT,
         max_length=1000,
     )
     max_tokens: int = Field(default=settings.max_tokens_default, ge=16, le=512)
@@ -53,9 +64,24 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 
 app = FastAPI(
     title="Area Studies LLM Inference Service",
-    version="0.2.0",
+    version="0.3.0",
+    docs_url=None,
+    redoc_url=None,
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(
+    request: Request, _exc: Exception
+) -> JSONResponse:
+    """CWE-209: hide internal stack trace and filesystem paths from clients."""
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal inference error"},
+    )
+
 
 Instrumentator().instrument(app).expose(app)
 
@@ -74,7 +100,9 @@ def health() -> dict[str, str | float]:
 @app.post("/generate", response_model=GenerateResponse)
 def generate(req: GenerateRequest) -> GenerateResponse:
     if engine is None:
-        raise HTTPException(status_code=503, detail="Модель ещё не загружена в память")
+        raise HTTPException(
+            status_code=503, detail="Model is still loading into memory"
+        )
 
     result = engine.generate(
         prompt=req.prompt,

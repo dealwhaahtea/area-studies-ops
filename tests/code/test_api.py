@@ -46,3 +46,26 @@ def test_generate_validation_error_on_empty_prompt() -> None:
     client = TestClient(app)
     resp = client.post("/generate", json={"prompt": "", "temperature": 5.0})
     assert resp.status_code == 422
+
+
+def test_internal_error_hides_stacktrace(monkeypatch: object) -> None:
+    """CWE-209: internal paths and exception details must not leak to clients."""
+    from unittest.mock import MagicMock
+
+    import pytest
+    from fastapi.testclient import TestClient
+
+    import app.main as main_mod
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    broken_engine = MagicMock()
+    broken_engine.generate.side_effect = RuntimeError(
+        "/opt/area-studies-ops/secret_internal_path"
+    )
+    monkeypatch.setattr(main_mod, "engine", broken_engine)
+
+    client = TestClient(main_mod.app, raise_server_exceptions=False)
+    resp = client.post("/generate", json={"prompt": "test prompt"})
+    assert resp.status_code == 500
+    assert resp.json() == {"detail": "Internal inference error"}
+    assert "/opt/" not in resp.text
