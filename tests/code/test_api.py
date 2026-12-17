@@ -20,9 +20,10 @@ def test_generate_with_mocked_engine() -> None:
     fake_engine.generate.return_value = InferenceResult(
         model_name="test-model.gguf",
         answer="بغداد تأسست عام 762م.",
+        prompt_tokens=10,
         completion_tokens=8,
         latency_sec=0.5,
-        tokens_per_sec=16.0,
+        end_to_end_tps=16.0,
     )
     with patch("app.main.engine", fake_engine):
         client = TestClient(app)
@@ -69,3 +70,19 @@ def test_internal_error_hides_stacktrace(monkeypatch: object) -> None:
     assert resp.status_code == 500
     assert resp.json() == {"detail": "Internal inference error"}
     assert "/opt/" not in resp.text
+
+
+def test_engine_busy_returns_429(monkeypatch: object) -> None:
+    import pytest
+
+    import app.main as main_mod
+    from app.engine import EngineBusyError
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    busy_engine = MagicMock()
+    busy_engine.generate.side_effect = EngineBusyError("busy")
+    monkeypatch.setattr(main_mod, "engine", busy_engine)
+
+    client = TestClient(main_mod.app)
+    resp = client.post("/generate", json={"prompt": "hello"})
+    assert resp.status_code == 429

@@ -40,6 +40,7 @@ def normalize_text(text: str, lang: str) -> str:
     if lang == "ar":
         cleaned = ARABIC_DIACRITICS.sub("", cleaned)
         cleaned = ALEF_VARIANTS.sub("\u0627", cleaned)
+        cleaned = cleaned.replace("\u0629", "\u0647").replace("\u0649", "\u064a")
     return cleaned
 
 
@@ -120,8 +121,8 @@ def evaluate(
             res = engine.generate(
                 prompt=case.prompt,
                 system_prompt=SYSTEM_PROMPTS[lang],
-                max_tokens=160,
-                temperature=0.2,
+                max_tokens=256,
+                temperature=0.0,
             )
             ev = evaluate_response(
                 res.answer,
@@ -134,7 +135,7 @@ def evaluate(
             tokens += res.completion_tokens
             gen_sec += res.latency_sec
             status = "PASS" if ev.passed else "FAIL"
-            typer.echo(f"  -> [{case.id}] {status} ({res.tokens_per_sec} tok/s)")
+            typer.echo(f"  -> [{case.id}] {status} ({res.end_to_end_tps} tok/s)")
             report.append(f"### [{case.id}] {case.title} — {status}\n> {res.answer}\n")
         avg_tps = round(tokens / gen_sec, 2) if gen_sec > 0 else 0.0
         pass_rate = round(passed / len(cases), 2) if cases else 0.0
@@ -154,7 +155,7 @@ def evaluate(
             p.write_text(final_md, encoding="utf-8")
             mlflow.log_artifact(str(p))
         typer.echo(
-            f"Done: {passed}/{len(cases)} ({pass_rate*100:.0f}%) | {avg_tps} tok/s | Run: {run.info.run_id}"
+            f"Done: {passed}/{len(cases)} ({pass_rate * 100:.0f}%) | {avg_tps} tok/s | Run: {run.info.run_id}"
         )
 
 
