@@ -1,0 +1,65 @@
+name: CI & DevSecOps Quality Gate
+
+on:
+  push:
+    branches: [ main, "feat/**" ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-typecheck-test:
+    name: Code Quality & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run Ruff linter
+        run: uv run ruff check scripts/ app/ tests/ zh-catalog/scripts/
+      - name: Run Mypy type checker
+        run: uv run mypy scripts/ app/ tests/
+      - name: Run Pytest
+        run: uv run pytest -v
+
+  security-gate:
+    name: DevSecOps & MLSecOps Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks (Secrets Detection)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+      - name: Set up Python 3.11
+        run: uv python install 3.11
+      - name: Install Security & MLSecOps tools
+        run: |
+          uv tool install bandit
+          uv tool install modelscan
+      - name: Run Bandit (Python SAST)
+        run: bandit -ll -c pyproject.toml -r app/ scripts/ zh-catalog/scripts/
+      - name: Run Trivy (Dependency CVE Scan)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          severity: "CRITICAL,HIGH"
+          exit-code: "1"
+      - name: Run ModelScan (ML Artifacts Audit)
+        run: |
+          if [ -d "models" ] && [ "$(ls -A models)" ]; then
+            modelscan -p models/
+          else
+            echo "OK: models/ is empty in Git."
+          fi
